@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>A Gentle Day</title>
+<style>
+  /* Compat notes: targets old Tizen browsers (Chromium ~56+).
+     No color-mix, no flex gap (grid gap only), no padStart, ES5 JS. */
+  :root {
+    --paper: #FAF6F2;
+    --card: #FFFCF9;
+    --card-2: #F4EEE7;
+    --ink: #3D3A35;
+    --muted: #8A857D;
+    --line: #EAE2D8;
+    --sage: #6E9B84;
+    --sage-deep: #557A67;
+    --sage-soft: #E5EDE8;
+    --apricot: #DC8C62;
+    --gold: #C9A94E;
+    --b-home: #C08457;
+    --b-baby: #8E86C2;
+    --b-me: #6E9B84;
+    --b-people: #DC8C62;
+    --b-joy: #C9A94E;
+    --shadow: 0 1px 2px rgba(61,58,53,.04), 0 6px 20px rgba(61,58,53,.06);
+    --radius: 18px;
+    --font-ui: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font-body);
+    color: var(--ink);
+    background: var(--paper);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,h3 { font-family: var(--font-ui); font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .serif { font-family: var(--font-serif); font-style: italic; }
+  .eyebrow { font-family: var(--font-ui); text-transform: uppercase; letter-spacing: .09em; font-size: 11px; font-weight: 600; color: var(--muted); }
+  button { font-family: var(--font-ui); cursor: pointer; }
+  button:focus, input:focus, a:focus { outline: 3px solid var(--sage); outline-offset: 2px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  /* ---------- password curtain ---------- */
+  #curtain {
+    position: fixed; z-index: 100; top:0; left:0; right:0; bottom:0;
+    background: var(--paper); display: block;
+  }
+  .curtain-inner {
+    max-width: 340px; margin: 22vh auto 0; text-align: center; padding: 0 20px;
+  }
+  .curtain-inner .emo { font-size: 44px; }
+  .curtain-inner h1 { font-size: 24px; margin: 10px 0 4px; }
+  .curtain-inner p { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .curtain-row { display: grid; grid-template-columns: 1fr auto; grid-gap: 8px; }
+  #pw {
+    font-size: 17px; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--card); color: var(--ink); width: 100%;
+  }
+  #pwGo { border: 0; background: var(--sage); color: #fff; border-radius: 14px; padding: 0 20px; font-size: 16px; font-weight: 600; }
+  #pwErr { color: var(--apricot); font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* ---------- shared header ---------- */
+  .top {
+    display: grid; grid-template-columns: 1fr auto; align-items: start; grid-gap: 12px;
+  }
+  .greet { font-size: 27px; }
+  .date { color: var(--muted); font-size: 14px; }
+  .chip-row { text-align: right; }
+  .chip {
+    display: inline-block; vertical-align: middle;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; font-size: 13.5px; box-shadow: var(--shadow);
+    margin-left: 8px;
+  }
+  .chip b { font-weight: 600; }
+  #viewToggle { font-weight: 600; color: var(--sage-deep); }
+  .nudge { font-family: var(--font-serif); font-style: italic; color: var(--sage-deep); font-size: 15px; margin-top: 10px; }
+
+  section { margin-top: 26px; }
+  .sec-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin-bottom: 12px; }
+  .sec-head h2 { font-size: 17px; }
+  .sec-note { font-size: 12.5px; color: var(--muted); }
+
+  /* ---------- daily view ---------- */
+  #daily { max-width: 560px; margin: 0 auto; padding: 22px 18px 60px; }
+
+  .meter-card { padding: 18px; display: grid; grid-template-columns: auto 1fr; grid-gap: 18px; align-items: center; }
+  .ring { position: relative; width: 92px; height: 92px; }
+  .ring svg { transform: rotate(-90deg); display: block; }
+  .ring .val { position: absolute; top:0; left:0; right:0; bottom:0; text-align:center; }
+  .ring .val b { font-family: var(--font-ui); font-size: 24px; line-height: 1; display:block; margin-top: 30px; }
+  .ring .val span { font-size: 10.5px; color: var(--muted); }
+  .meter-body h3 { font-size: 16px; margin-bottom: 4px; }
+  .meter-body p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .meter-body .enough { font-family: var(--font-serif); font-style: italic; color: var(--sage-deep); font-size: 15px; }
+
+  .care-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: 9px; }
+  @media (max-width: 430px) { .care-grid { grid-template-columns: repeat(3, 1fr); } }
+  .care-btn {
+    background: var(--card); border: 1px solid var(--line); border-radius: 15px;
+    padding: 12px 6px; text-align: center; color: var(--ink); box-shadow: var(--shadow);
+    font-size: 12px; font-weight: 500;
+  }
+  .care-btn .emo { font-size: 21px; display: block; margin-bottom: 4px; }
+  .care-btn .cnt { font-size: 10.5px; color: var(--muted); display: block; min-height: 13px; }
+  .care-btn.hit { background: var(--sage-soft); border-color: var(--sage); }
+
+  .tasks .task { padding: 13px 14px; margin-bottom: 10px; }
+  .task-top { display: grid; grid-template-columns: auto 1fr; grid-gap: 12px; }
+  .check {
+    width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--line);
+    background: transparent; margin-top: 1px; padding: 0; position: relative;
+  }
+  .check svg { width: 14px; height: 14px; opacity: 0; position: absolute; top: 3.5px; left: 3.5px; }
+  .task.done .check { background: var(--sage); border-color: var(--sage); }
+  .task.done .check svg { opacity: 1; }
+  .task-title { font-size: 15.5px; font-weight: 500; }
+  .task.done .task-title .tt { color: var(--muted); text-decoration: line-through; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+  .task-actions { margin-top: 8px; }
+  .link-btn { background: none; border: none; padding: 0; color: var(--sage-deep); font-size: 12.5px; font-weight: 600; margin-right: 14px; }
+  .link-btn.dim { color: var(--muted); font-weight: 500; }
+  .steps { margin-top: 11px; padding-left: 37px; display: none; }
+  .task.open-steps .steps { display: block; }
+  .step { padding: 5px 0; font-size: 13.5px; display: grid; grid-template-columns: auto 1fr auto; grid-gap: 10px; align-items: center; }
+  .step .sbox { width: 18px; height: 18px; border-radius: 6px; border: 1.8px solid var(--line); background: transparent; padding: 0; position: relative; }
+  .step .sbox svg { width: 11px; height: 11px; opacity: 0; position: absolute; top: 2px; left: 2px; }
+  .step.sdone .sbox { background: var(--apricot); border-color: var(--apricot); }
+  .step.sdone .sbox svg { opacity: 1; }
+  .step.sdone .stx { color: var(--muted); text-decoration: line-through; }
+  .first-hint { font-size: 11.5px; color: var(--apricot); font-weight: 600; }
+  .empty { padding: 22px 16px; text-align: center; color: var(--muted); font-family: var(--font-serif); font-style: italic; font-size: 15px; }
+
+  .add-row { display: grid; grid-template-columns: 1fr auto; grid-gap: 8px; margin-top: 12px; }
+  #taskInput { font-size: 15px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; }
+  #addBtn { border: none; background: var(--sage); color: #fff; border-radius: 14px; padding: 0 18px; font-weight: 600; font-size: 15px; }
+  #addBtn[disabled] { opacity: .45; }
+  .bucket-row { margin-top: 10px; }
+  .bpill {
+    border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600;
+    display: inline-block; margin: 0 6px 6px 0;
+  }
+  .bpill.on { color: var(--ink); background: var(--card-2); }
+  .bpill.on.b-home { border-color: var(--b-home); }
+  .bpill.on.b-baby { border-color: var(--b-baby); }
+  .bpill.on.b-me { border-color: var(--b-me); }
+  .bpill.on.b-people { border-color: var(--b-people); }
+  .bpill.on.b-joy { border-color: var(--b-joy); }
+
+  .rhythm { padding: 6px 4px; }
+  .anchor { display: grid; grid-template-columns: 52px 3px 1fr; grid-gap: 14px; padding: 9px 12px; }
+  .anchor .t { font-family: var(--font-ui); font-size: 13px; color: var(--muted); }
+  .anchor .bar { border-radius: 3px; background: var(--line); }
+  .anchor.fixed .bar { background: var(--b-baby); }
+  .anchor.open .bar { background: var(--sage); }
+  .anchor .lab { font-size: 14px; }
+  .anchor.open .lab { color: var(--muted); font-style: italic; font-family: var(--font-serif); }
+
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, 68px); grid-gap: 10px; }
+  .badge { text-align: center; }
+  .badge .disc {
+    width: 52px; height: 52px; border-radius: 50%; font-size: 23px; line-height: 50px;
+    background: var(--card-2); border: 1px solid var(--line); opacity: .35; margin: 0 auto 5px;
+    -webkit-filter: grayscale(1); filter: grayscale(1);
+  }
+  .badge.earned .disc { -webkit-filter: none; filter: none; opacity: 1; background: var(--sage-soft); border-color: var(--sage); }
+  .badge .bl { font-size: 10.5px; color: var(--muted); line-height: 1.25; }
+  .badge.earned .bl { color: var(--ink); }
+
+  .foot { margin-top: 40px; text-align: center; }
+  .foot button { background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; }
+  .foot .note { color: var(--muted); font-size: 11px; margin-top: 8px; }
+
+  /* ---------- weekly view ---------- */
+  #weekly { max-width: 1780px; margin: 0 auto; padding: 28px 30px 40px; display: none; }
+  .wk-top { display: grid; grid-template-columns: 1fr auto; align-items: start; margin-bottom: 6px; }
+  .wk-title { font-size: 34px; }
+  .wk-sub { color: var(--muted); font-size: 16px; margin-top: 2px; }
+  .wk-nudge { font-family: var(--font-serif); font-style: italic; color: var(--sage-deep); font-size: 18px; margin: 10px 0 22px; }
+  .wk-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 14px; }
+  .wk-day { padding: 16px 14px 14px; min-height: 300px; position: relative; }
+  .wk-day.today { border-color: var(--sage); border-width: 2px; box-shadow: 0 0 0 4px var(--sage-soft), var(--shadow); }
+  .wk-day.future { opacity: .55; }
+  .wk-dow { font-family: var(--font-ui); font-weight: 600; font-size: 15px; }
+  .wk-dnum { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .wk-ring { width: 74px; height: 74px; margin: 0 auto 6px; position: relative; }
+  .wk-ring svg { transform: rotate(-90deg); display: block; }
+  .wk-ring b { font-family: var(--font-ui); font-size: 20px; position: absolute; top: 24px; left: 0; right: 0; text-align: center; }
+  .wk-score-lab { text-align: center; font-size: 11.5px; color: var(--muted); margin-bottom: 12px; }
+  .wk-tasks { border-top: 1px solid var(--line); padding-top: 10px; }
+  .wk-task { font-size: 13.5px; padding: 3px 0; }
+  .wk-task.d { color: var(--muted); text-decoration: line-through; }
+  .wk-task .dot { width: 7px; height: 7px; }
+  .wk-none { color: var(--muted); font-family: var(--font-serif); font-style: italic; font-size: 13px; padding-top: 4px; }
+  .wk-bottom { margin-top: 26px; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .wk-enough { font-family: var(--font-serif); font-style: italic; color: var(--sage-deep); font-size: 17px; }
+
+  /* TV: bump everything up at very large widths */
+  @media (min-width: 1500px) {
+    .wk-title { font-size: 46px; }
+    .wk-sub, .chip { font-size: 19px; }
+    .wk-nudge { font-size: 24px; }
+    .wk-dow { font-size: 20px; }
+    .wk-dnum { font-size: 16px; }
+    .wk-task { font-size: 17px; }
+    .wk-score-lab { font-size: 14px; }
+    .wk-enough { font-size: 22px; }
+    .badge .bl { font-size: 13px; }
+    .wk-day { min-height: 380px; }
+  }
+
+  /* stacked weekly on small screens */
+  @media (max-width: 900px) {
+    #weekly { padding: 22px 16px 40px; }
+    .wk-grid { grid-template-columns: 1fr; grid-gap: 10px; }
+    .wk-day { min-height: 0; display: grid; grid-template-columns: 1fr 74px; grid-gap: 2px 12px; align-items: start; }
+    .wk-ring { margin: 0; grid-column: 2; grid-row: 1 / span 3; }
+    .wk-dow { grid-column: 1; display: inline; }
+    .wk-dnum { grid-column: 1; margin-bottom: 4px; }
+    .wk-tasks { grid-column: 1; border-top: none; padding-top: 0; }
+    .wk-score-lab { display: none; }
+    .wk-title { font-size: 26px; }
+  }
+
+  /* toast */
+  .toast-wrap { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center; pointer-events: none; z-index: 50; padding: 0 16px; }
+  .toast {
+    display: inline-block; background: var(--ink); color: var(--paper);
+    font-family: var(--font-ui); font-weight: 600; font-size: 14px;
+    padding: 12px 18px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+    opacity: 0; -webkit-transition: opacity .3s; transition: opacity .3s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="curtain">
+  <div class="curtain-inner">
+    <div class="emo">&#127793;</div>
+    <h1>A Gentle Day</h1>
+    <p>Family test build — enter the word to come in.</p>
+    <div class="curtain-row">
+      <input id="pw" type="password" autocomplete="off" aria-label="Password">
+      <button id="pwGo">Enter</button>
+    </div>
+    <div id="pwErr"></div>
+  </div>
+</div>
+
+<div id="daily">
+  <header>
+    <div class="top">
+      <div>
+        <div class="eyebrow">A gentle day</div>
+        <h1 class="greet" id="greet">Hello</h1>
+        <div class="date" id="dDate"></div>
+      </div>
+      <div class="chip-row">
+        <button class="chip" id="viewToggle">Week &#8599;</button>
+        <button class="chip" id="weatherChip" aria-label="Set today's weather"></button>
+      </div>
+    </div>
+    <div class="nudge" id="nudge"></div>
+  </header>
+
+  <section>
+    <div class="card meter-card">
+      <div class="ring">
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <circle cx="46" cy="46" r="40" fill="none" stroke="#EAE2D8" stroke-width="8"></circle>
+          <circle id="ringFill" cx="46" cy="46" r="40" fill="none" stroke="#6E9B84" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"></circle>
+        </svg>
+        <div class="val"><b id="ringNum" class="tnum">0</b><span>today</span></div>
+      </div>
+      <div class="meter-body" id="meterBody"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>A little for you</h2><span class="sec-note">tap one — it counts</span></div>
+    <div class="care-grid" id="careGrid"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Today's few</h2><span class="sec-note" id="todayNote"></span></div>
+    <div class="tasks" id="todayList"></div>
+    <div class="add-row">
+      <input id="taskInput" placeholder="What's on your mind?" autocomplete="off">
+      <button id="addBtn" disabled>Add</button>
+    </div>
+    <div class="bucket-row" id="bucketRow"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>The shape of your day</h2></div>
+    <div class="card rhythm" id="rhythm"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Moments you've collected</h2><span class="sec-note" id="weekNote"></span></div>
+    <div class="badges" id="badgesD"></div>
+  </section>
+
+  <section class="backlog" id="backlogSec">
+    <div class="sec-head"><h2>When there's space</h2><span class="sec-note">no rush, no guilt</span></div>
+    <div class="tasks" id="backlogList"></div>
+  </section>
+
+  <div class="foot">
+    <button id="resetBtn">reset demo data</button>
+    <div class="note">test build — data lives only in this browser</div>
+  </div>
+</div>
+
+<div id="weekly">
+  <div class="wk-top">
+    <div>
+      <div class="eyebrow">A gentle day &middot; this week</div>
+      <h1 class="wk-title" id="wkTitle">This week</h1>
+      <div class="wk-sub" id="wkSub"></div>
+    </div>
+    <div class="chip-row">
+      <button class="chip" id="viewToggleW">Today &#8599;</button>
+      <span class="chip" id="weatherChipW"></span>
+    </div>
+  </div>
+  <div class="wk-nudge" id="wkNudge"></div>
+  <div class="wk-grid" id="wkGrid"></div>
+  <div class="wk-bottom">
+    <div>
+      <div class="sec-head" style="margin-bottom:10px"><h2>Moments collected</h2></div>
+      <div class="badges" id="badgesW"></div>
+    </div>
+    <div class="wk-enough" id="wkEnough"></div>
+  </div>
+</div>
+
+<div class="toast-wrap"><span class="toast" id="toast"></span></div>
+
+<script>
+(function(){
+  "use strict";
+  var PW_HASH = "7e5d4325a44714fc86a9b6989e41e966a7297bfe7e913c15fb9ab19588e33d61";
+  var KEY = "gentleday.tv.v1";
+  var GOAL = 5;
+
+  function pad2(n){ return (n<10?"0":"")+n; }
+  function dstr(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); }
+  function todayStr(){ return dstr(new Date()); }
+  function monday(){ var d=new Date(); var off=(d.getDay()+6)%7; d.setDate(d.getDate()-off); return d; }
+  function weekDates(){ var m=monday(), out=[], i, d; for(i=0;i<7;i++){ d=new Date(m.getTime()); d.setDate(m.getDate()+i); out.push(d); } return out; }
+
+  var BUCKETS = { home:"Home", baby:"Baby", me:"Me", people:"People", joy:"Joy" };
+  var BCOLOR = { home:"#C08457", baby:"#8E86C2", me:"#6E9B84", people:"#DC8C62", joy:"#C9A94E" };
+  var CARE = [
+    {id:"outside", emoji:"🌿", label:"Stepped out"},
+    {id:"brk",     emoji:"🫖", label:"Took a break"},
+    {id:"move",    emoji:"🧘", label:"Moved a little"},
+    {id:"eat",     emoji:"🍊", label:"Ate something"},
+    {id:"connect", emoji:"💬", label:"Reached out"}
+  ];
+  var BADGES = [
+    {emoji:"🌤️", label:"Fresh Air",      f:function(w){return w.outside>=3;}},
+    {emoji:"☕",             label:"Filled the Cup", f:function(w){return w.brk>=3;}},
+    {emoji:"🌸",       label:"Kept Moving",    f:function(w){return w.move>=3;}},
+    {emoji:"🥣",       label:"Nourished",      f:function(w){return w.eat>=5;}},
+    {emoji:"💌",       label:"Not Alone",      f:function(w){return w.connect>=2;}},
+    {emoji:"🌱",       label:"First Steps",    f:function(w){return w.firstSteps>=5;}},
+    {emoji:"💛",       label:"Gentle Week",    f:function(w){return w.enoughDays>=3;}}
+  ];
+  var TEMPLATES = [
+    {re:/laundr|wash|clothe/i, steps:["Gather one basket","Start the machine","Move it over when it beeps","Fold just the essentials"]},
+    {re:/grocer|shop|supermarket|food/i, steps:["Jot the 5 must-haves","Add them to a list or cart","Order in, or a short trip","Put away the fridge things"]},
+    {re:/clean|tidy|dishes|vacuum|declutter/i, steps:["Set a 10-minute timer","Clear one surface only","Stop when it rings — that's plenty"]},
+    {re:/cook|meal|dinner|lunch|recipe/i, steps:["Pick something easy","Check you have it","Prep just the main thing"]},
+    {re:/work.?out|exercise|gym|yoga|stretch|walk|run/i, steps:["Put on comfy clothes","Just five minutes","A gentle stretch or a short walk"]},
+    {re:/friend|call|text|meet|coffee|visit|message/i, steps:["Send one message","Suggest a rough time","Keep it easy and short"]},
+    {re:/doctor|appoint|pediatr|midwife|vaccin/i, steps:["Find the number","Make the one call","Note it in the calendar"]},
+    {re:/baby|nappy|diaper|bath|nap|feed|bottle/i, steps:["Get the one thing you need","Do this feed or change","Rest after — that counts"]}
+  ];
+  var GENERIC = ["Name the tiniest first step","Do only that one thing","Stop, and count it as a win"];
+  var CHEERS = ["Lovely.","That counts.","One step banked.","Proud of you.","Small and real.","Momentum.","Kind to yourself."];
+  var WCOND = {
+    sunny:{e:"☀️", n:"Sunshine out there — even five minutes in it would be kind to you."},
+    mild:{e:"🌤️", n:"Mild and easy today — a good day to step outside with the pram."},
+    cloud:{e:"☁️", n:"Grey skies. Fresh air still helps — bundle up and take a slow loop."},
+    rain:{e:"🌧️", n:"Rainy one. A warm drink by the window counts as getting out of your head."},
+    cold:{e:"❄️", n:"Cold today. Wrap up warm — a short step out still lifts the fog."}
+  };
+  var WORDER = ["sunny","mild","cloud","rain","cold"];
+
+  function stepsFor(t){ var i; for(i=0;i<TEMPLATES.length;i++){ if(TEMPLATES[i].re.test(t)) return TEMPLATES[i].steps.slice(); } return GENERIC.slice(); }
+  function cheer(){ return CHEERS[Math.floor(Math.random()*CHEERS.length)]; }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function $(id){ return document.getElementById(id); }
+
+  /* ---------- state ---------- */
+  var state;
+  function freshCare(){ return {outside:0,brk:0,move:0,eat:0,connect:0}; }
+  function fresh(){
+    return {
+      day: todayStr(), weather:{cond:"mild",temp:18},
+      tasks:[], care:freshCare(),
+      week:{start:dstr(monday()),outside:0,brk:0,move:0,eat:0,connect:0,firstSteps:0,enoughDays:0},
+      history:{}, enoughToday:false, seeded:false,
+      anchors:[{t:"7:00",lab:"Morning feed",fixed:true},{t:"9:30",lab:"Nap window",fixed:true},
+               {t:"12:30",lab:"Nap window",fixed:true},{t:"16:00",lab:"Open pocket",fixed:false},
+               {t:"19:00",lab:"Evening wind-down",fixed:true}]
+    };
+  }
+  function dayScore(){ var c=state.care, t=0, k; for(k in c){ t+=c[k]; } var i; for(i=0;i<state.tasks.length;i++){ if(state.tasks[i].done && !state.tasks[i].someday) t++; } return t; }
+  function archiveToday(s){
+    var titles=[], done=0, total=0, i, t;
+    for(i=0;i<s.tasks.length;i++){ t=s.tasks[i]; if(t.someday) continue; total++; if(t.done) done++;
+      titles.push({t:t.title, d:!!t.done, b:t.bucket}); }
+    var c=s.care, sc=0, k; for(k in c){ sc+=c[k]; } sc+=done;
+    s.history[s.day]={score:sc, done:done, total:total, titles:titles.slice(0,4)};
+  }
+  function load(){
+    var s=null;
+    try{ s=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+    if(!s){ s=fresh(); seedDemo(s); return s; }
+    var base=fresh(), k; for(k in base){ if(typeof s[k]==="undefined") s[k]=base[k]; }
+    if(s.week.start!==dstr(monday())){ s.week={start:dstr(monday()),outside:0,brk:0,move:0,eat:0,connect:0,firstSteps:0,enoughDays:0}; }
+    if(s.day!==todayStr()){
+      archiveToday(s);
+      s.day=todayStr(); s.care=freshCare(); s.enoughToday=false;
+      var keep=[], i; for(i=0;i<s.tasks.length;i++){ if(!s.tasks[i].done){ s.tasks[i].openSteps=false; keep.push(s.tasks[i]); } }
+      s.tasks=keep;
+    }
+    return s;
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+  /* demo seed: fill the current week's past days so the weekly view looks lived-in */
+  function seedDemo(s){
+    var days=weekDates(), today=todayStr(), i, ds;
+    var demo=[
+      {score:5, done:2, total:3, titles:[{t:"Laundry",d:true,b:"home"},{t:"Short walk with pram",d:true,b:"me"},{t:"Meal plan",d:false,b:"home"}]},
+      {score:3, done:1, total:2, titles:[{t:"Groceries",d:true,b:"home"},{t:"Call the pediatrician",d:false,b:"baby"}]},
+      {score:6, done:3, total:3, titles:[{t:"Text Anna back",d:true,b:"people"},{t:"10-min tidy",d:true,b:"home"},{t:"Stretch",d:true,b:"me"}]},
+      {score:2, done:0, total:2, titles:[{t:"Sort baby clothes",d:false,b:"baby"},{t:"Bake something",d:false,b:"joy"}]},
+      {score:5, done:2, total:2, titles:[{t:"Coffee with Selin",d:true,b:"people"},{t:"Laundry",d:true,b:"home"}]},
+      {score:4, done:1, total:2, titles:[{t:"Groceries",d:true,b:"home"},{t:"Photo book",d:false,b:"joy"}]}
+    ];
+    var di=0;
+    for(i=0;i<days.length;i++){
+      ds=dstr(days[i]);
+      if(ds>=today) break;
+      s.history[ds]=demo[di%demo.length]; di++;
+    }
+    s.week.outside=3; s.week.brk=3; s.week.move=2; s.week.eat=5; s.week.connect=2; s.week.firstSteps=5; s.week.enoughDays=2;
+    s.care={outside:1,brk:1,move:0,eat:1,connect:0};
+    s.tasks=[
+      {id:1, title:"Do the laundry", bucket:"home", done:false, openSteps:false, someday:false,
+       steps:[{text:"Gather one basket",done:true},{text:"Start the machine",done:false},{text:"Move it over when it beeps",done:false},{text:"Fold just the essentials",done:false}]},
+      {id:2, title:"Text Anna back", bucket:"people", done:true, steps:[], openSteps:false, someday:false},
+      {id:3, title:"Plan something nice for Sunday", bucket:"joy", done:false, steps:[], openSteps:false, someday:true}
+    ];
+    s.seeded=true;
+  }
+
+  /* ---------- rendering: shared ---------- */
+  function weatherHTML(){ var w=state.weather, c=WCOND[w.cond]||WCOND.mild; return c.e+" <b>"+w.temp+"&deg;</b> &middot; "+w.cond; }
+  function nudgeText(){ var c=WCOND[state.weather.cond]||WCOND.mild; return c.n; }
+  function renderBadgesInto(el){
+    var w=state.week, got=0, i, b, d;
+    el.innerHTML="";
+    for(i=0;i<BADGES.length;i++){
+      b=BADGES[i]; d=document.createElement("div");
+      var earned=b.f(w); if(earned) got++;
+      d.className="badge"+(earned?" earned":"");
+      d.innerHTML="<div class='disc'>"+b.emoji+"</div><div class='bl'>"+b.label+"</div>";
+      el.appendChild(d);
+    }
+    return got;
+  }
+  function ringSVG(size, r, score){
+    var C=2*Math.PI*r, pct=Math.min(score,GOAL)/GOAL;
+    return "<svg width='"+size+"' height='"+size+"' viewBox='0 0 "+size+" "+size+"'>"+
+      "<circle cx='"+(size/2)+"' cy='"+(size/2)+"' r='"+r+"' fill='none' stroke='#EAE2D8' stroke-width='7'></circle>"+
+      "<circle cx='"+(size/2)+"' cy='"+(size/2)+"' r='"+r+"' fill='none' stroke='#6E9B84' stroke-width='7' stroke-linecap='round'"+
+      " stroke-dasharray='"+C.toFixed(1)+"' stroke-dashoffset='"+(C*(1-pct)).toFixed(1)+"'></circle></svg>";
+  }
+
+  /* ---------- daily view ---------- */
+  function renderDaily(){
+    var h=new Date().getHours();
+    $("greet").textContent = h<5?"Still up":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+    $("dDate").textContent = new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+    $("weatherChip").innerHTML = weatherHTML()+" <span style='color:#8A857D'>&middot; tap</span>";
+    $("nudge").textContent = nudgeText();
+    renderMeter(); renderCare(); renderTasks(); renderRhythm();
+    var got=renderBadgesInto($("badgesD"));
+    $("weekNote").textContent = got>0? got+" earned this week" : "this week's collection";
+  }
+  function renderMeter(){
+    var s=dayScore(), C=251.3;
+    $("ringFill").style.strokeDashoffset = String(C*(1-Math.min(s,GOAL)/GOAL));
+    $("ringNum").textContent = s;
+    if(s>=GOAL && !state.enoughToday){ state.enoughToday=true; state.week.enoughDays++; save(); }
+    var b=$("meterBody");
+    if(s>=GOAL){ b.innerHTML="<h3>You've done enough today</h3><p class='enough'>Anything more is a bonus. Rest is allowed.</p>"; }
+    else { var left=GOAL-s; b.innerHTML="<h3>"+s+" small thing"+(s===1?"":"s")+" so far</h3><p>"+left+" more gentle thing"+(left>1?"s":"")+" and today is a good day. Care for yourself counts the same as chores.</p>"; }
+  }
+  function renderCare(){
+    var g=$("careGrid"); g.innerHTML="";
+    var i;
+    for(i=0;i<CARE.length;i++){
+      (function(c){
+        var n=state.care[c.id]||0;
+        var b=document.createElement("button");
+        b.className="care-btn"+(n>0?" hit":""); b.type="button";
+        b.innerHTML="<span class='emo'>"+c.emoji+"</span>"+c.label+"<span class='cnt'>"+(n>0?"&times;"+n+" today":"")+"</span>";
+        b.onclick=function(){
+          state.care[c.id]=(state.care[c.id]||0)+1;
+          state.week[c.id]=(state.week[c.id]||0)+1;
+          save(); renderDaily(); toast(c.emoji+" "+cheer());
+        };
+        g.appendChild(b);
+      })(CARE[i]);
+    }
+  }
+  function dot(b, cls){ return "<span class='dot"+(cls?" "+cls:"")+"' style='background:"+(BCOLOR[b]||"#8A857D")+"'></span>"; }
+  function taskEl(t){
+    var el=document.createElement("div");
+    el.className="task card"+(t.done?" done":"")+(t.openSteps?" open-steps":"");
+    var steps=t.steps||[], firstUndone=-1, i;
+    for(i=0;i<steps.length;i++){ if(!steps[i].done){ firstUndone=i; break; } }
+    var chk="<svg viewBox='0 0 24 24' fill='none'><path d='M5 12l5 5L20 6' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+    var html="<div class='task-top'>"+
+      "<button class='check' data-act='done' aria-label='Complete'>"+chk+"</button>"+
+      "<div><div class='task-title'>"+dot(t.bucket)+"<span class='tt'>"+esc(t.title)+"</span></div>"+
+      "<div class='task-actions'>"+
+      (steps.length? "<button class='link-btn' data-act='toggle'>"+(t.openSteps?"Hide steps":"Break it down &middot; "+steps.length+" steps")+"</button>"
+                   : "<button class='link-btn' data-act='make'>Break it down &#8594;</button>")+
+      (t.someday? "<button class='link-btn dim' data-act='today'>Move to today</button>"
+                : "<button class='link-btn dim' data-act='later'>Later</button>")+
+      "</div>";
+    if(steps.length){
+      html+="<div class='steps'>";
+      for(i=0;i<steps.length;i++){
+        html+="<div class='step"+(steps[i].done?" sdone":"")+"'>"+
+          "<button class='sbox' data-act='step' data-si='"+i+"' aria-label='Do this step'>"+chk+"</button>"+
+          "<span class='stx'>"+esc(steps[i].text)+"</span>"+
+          (i===firstUndone? "<span class='first-hint'>start here</span>":"<span></span>")+"</div>";
+      }
+      html+="</div>";
+    }
+    html+="</div></div>";
+    el.innerHTML=html;
+    el.onclick=function(ev){
+      var n=ev.target; while(n && n!==el && !n.getAttribute("data-act")){ n=n.parentNode; }
+      if(!n || n===el) return;
+      var act=n.getAttribute("data-act");
+      if(act==="done"){ t.done=!t.done; save(); renderDaily(); if(t.done) toast("✅ "+cheer()); }
+      else if(act==="toggle"){ t.openSteps=!t.openSteps; save(); renderDaily(); }
+      else if(act==="make"){ var ss=stepsFor(t.title), out=[], j; for(j=0;j<ss.length;j++){ out.push({text:ss[j],done:false}); } t.steps=out; t.openSteps=true; save(); renderDaily(); toast("🌱 Broken into small steps"); }
+      else if(act==="step"){
+        var si=parseInt(n.getAttribute("data-si"),10), s=t.steps[si];
+        if(s && !s.done){ s.done=true; state.week.firstSteps++;
+          var all=true; for(j=0;j<t.steps.length;j++){ if(!t.steps[j].done) all=false; }
+          if(all) t.done=true;
+          save(); renderDaily(); toast(all? "🌟 Whole thing done!" : "🌱 "+cheer()); }
+      }
+      else if(act==="later"){ t.someday=true; t.done=false; save(); renderDaily(); toast("Parked — no guilt 💛"); }
+      else if(act==="today"){ t.someday=false; save(); renderDaily(); }
+    };
+    return el;
+  }
+  function renderTasks(){
+    var list=$("todayList"), back=$("backlogList"), i, pend=0, today=[], some=[];
+    for(i=0;i<state.tasks.length;i++){ (state.tasks[i].someday?some:today).push(state.tasks[i]); }
+    for(i=0;i<today.length;i++){ if(!today[i].done) pend++; }
+    $("todayNote").textContent = pend>3? "that's a lot — pick 3 to matter" : (pend===0 && today.length? "all done — beautiful" : "keep it to about three");
+    list.innerHTML="";
+    if(!today.length){ list.innerHTML="<div class='card empty'>Nothing here yet. Add one small thing — or just care for yourself above.</div>"; }
+    for(i=0;i<today.length;i++){ list.appendChild(taskEl(today[i])); }
+    back.innerHTML="";
+    $("backlogSec").style.display = some.length? "" : "none";
+    for(i=0;i<some.length;i++){ back.appendChild(taskEl(some[i])); }
+  }
+  function renderRhythm(){
+    var r=$("rhythm"); r.innerHTML="";
+    var i, a, el;
+    for(i=0;i<state.anchors.length;i++){
+      a=state.anchors[i]; el=document.createElement("div");
+      el.className="anchor "+(a.fixed?"fixed":"open");
+      el.innerHTML="<span class='t tnum'>"+a.t+"</span><span class='bar'></span><span class='lab'>"+esc(a.lab)+(a.fixed?"":" — room for one small thing")+"</span>";
+      r.appendChild(el);
+    }
+  }
+
+  /* ---------- weekly view ---------- */
+  function renderWeekly(){
+    var days=weekDates(), today=todayStr();
+    var m=days[0], sun=days[6];
+    $("wkTitle").textContent="This week";
+    $("wkSub").textContent = m.toLocaleDateString(undefined,{month:"long",day:"numeric"})+" – "+sun.toLocaleDateString(undefined,{month:"long",day:"numeric"});
+    $("weatherChipW").innerHTML = weatherHTML();
+    $("wkNudge").textContent = nudgeText();
+    var g=$("wkGrid"); g.innerHTML="";
+    var i, ds, rec, el, cls, titlesHtml, j, tt, score;
+    for(i=0;i<days.length;i++){
+      ds=dstr(days[i]);
+      cls="wk-day card";
+      if(ds===today) cls+=" today"; else if(ds>today) cls+=" future";
+      if(ds===today){ rec=null; score=dayScore(); }
+      else { rec=state.history[ds]; score=rec?rec.score:0; }
+      titlesHtml="";
+      var titles = ds===today ? liveTitles() : (rec?rec.titles:[]);
+      if(ds>today){ titlesHtml="<div class='wk-none'>to come</div>"; }
+      else if(!titles || !titles.length){ titlesHtml="<div class='wk-none'>a quiet day</div>"; }
+      else { for(j=0;j<titles.length;j++){ tt=titles[j];
+        titlesHtml+="<div class='wk-task"+(tt.d?" d":"")+"'>"+dot(tt.b)+esc(tt.t)+"</div>"; } }
+      el=document.createElement("div");
+      el.className=cls;
+      el.innerHTML="<div class='wk-dow'>"+days[i].toLocaleDateString(undefined,{weekday:"short"})+"</div>"+
+        "<div class='wk-dnum tnum'>"+days[i].toLocaleDateString(undefined,{month:"short",day:"numeric"})+"</div>"+
+        "<div class='wk-ring'>"+ringSVG(74,31,ds>today?0:score)+"<b class='tnum'>"+(ds>today?"":score)+"</b></div>"+
+        "<div class='wk-score-lab'>"+(ds>today?"&nbsp;":(score>=GOAL?"a good day 💛":score+" of "+GOAL+" gentle things"))+"</div>"+
+        "<div class='wk-tasks'>"+titlesHtml+"</div>";
+      g.appendChild(el);
+    }
+    renderBadgesInto($("badgesW"));
+    $("wkEnough").textContent = state.week.enoughDays>=3 ? "Three good days already — a gentle week." :
+      (dayScore()>=GOAL ? "Today is already a good day." : "Small things count. So do you.");
+  }
+  function liveTitles(){
+    var out=[], i, t;
+    for(i=0;i<state.tasks.length;i++){ t=state.tasks[i]; if(t.someday) continue;
+      out.push({t:t.title,d:!!t.done,b:t.bucket}); if(out.length>=4) break; }
+    return out;
+  }
+
+  /* ---------- view switching ---------- */
+  var view;
+  function applyView(v){
+    view=v;
+    try{ localStorage.setItem("gd.view", v); }catch(e){}
+    $("daily").style.display = v==="daily"?"block":"none";
+    $("weekly").style.display = v==="weekly"?"block":"none";
+    renderAll();
+  }
+  function initialView(){
+    var q=/[?&]view=(week|day)/.exec(location.search);
+    if(q) return q[1]==="week"?"weekly":"daily";
+    var saved=null; try{ saved=localStorage.getItem("gd.view"); }catch(e){}
+    if(saved==="weekly"||saved==="daily") return saved;
+    return (window.innerWidth>=1100)?"weekly":"daily";
+  }
+  function renderAll(){ if(view==="daily") renderDaily(); else renderWeekly(); }
+
+  /* ---------- add / misc ---------- */
+  var pickedBucket="home";
+  function renderBuckets(){
+    var row=$("bucketRow"); row.innerHTML="";
+    var k;
+    for(k in BUCKETS){
+      (function(kk){
+        var b=document.createElement("button"); b.type="button";
+        b.className="bpill b-"+kk+(kk===pickedBucket?" on":"");
+        b.innerHTML=dot(kk)+BUCKETS[kk];
+        b.onclick=function(){ pickedBucket=kk; renderBuckets(); };
+        row.appendChild(b);
+      })(k);
+    }
+  }
+  function addTask(){
+    var inp=$("taskInput"), v=inp.value.replace(/^\s+|\s+$/g,"");
+    if(!v) return;
+    state.tasks.unshift({id:new Date().getTime(), title:v, bucket:pickedBucket, done:false, steps:[], openSteps:false, someday:false});
+    inp.value=""; $("addBtn").disabled=true; save(); renderDaily();
+    toast("Added — one step at a time");
+  }
+  var toastT;
+  function toast(msg){
+    var t=$("toast"); t.textContent=msg; t.className="toast show";
+    clearTimeout(toastT); toastT=setTimeout(function(){ t.className="toast"; },2200);
+  }
+
+  /* ---------- password curtain ---------- */
+  function sha256hex(str, cb){
+    if(window.crypto && crypto.subtle && crypto.subtle.digest){
+      var buf=new TextEncoder().encode(str);
+      crypto.subtle.digest("SHA-256", buf).then(function(h){
+        var a=new Uint8Array(h), out="", i;
+        for(i=0;i<a.length;i++){ out+=(a[i]<16?"0":"")+a[i].toString(16); }
+        cb(out);
+      })["catch"](function(){ cb(null); });
+    } else { cb(null); }
+  }
+  function tryPw(){
+    var v=$("pw").value;
+    sha256hex(v, function(h){
+      if(!h){ $("pwErr").textContent="This browser can't verify the password (no WebCrypto)."; return; }
+      if(h===PW_HASH){
+        try{ localStorage.setItem("gd.auth","1"); }catch(e){}
+        $("curtain").style.display="none";
+        boot();
+      } else {
+        $("pwErr").textContent="Not quite — try again."; $("pw").value="";
+      }
+    });
+  }
+
+  /* ---------- boot ---------- */
+  var booted=false;
+  function boot(){
+    if(booted) return; booted=true;
+    state=load(); save();
+    renderBuckets();
+    applyView(initialView());
+    $("viewToggle").onclick=function(){ applyView("weekly"); };
+    $("viewToggleW").onclick=function(){ applyView("daily"); };
+    $("weatherChip").onclick=function(){
+      var i=0, j; for(j=0;j<WORDER.length;j++){ if(WORDER[j]===state.weather.cond) i=j; }
+      state.weather.cond=WORDER[(i+1)%WORDER.length]; save(); renderAll();
+    };
+    $("taskInput").oninput=function(){ $("addBtn").disabled=!this.value.replace(/\s/g,""); };
+    $("taskInput").onkeydown=function(e){ if((e.key||e.keyIdentifier)==="Enter"||e.keyCode===13) addTask(); };
+    $("addBtn").onclick=addTask;
+    $("resetBtn").onclick=function(){
+      if(confirm("Reset to fresh demo data?")){ try{ localStorage.removeItem(KEY); }catch(e){} state=load(); save(); renderAll(); }
+    };
+    setInterval(function(){
+      if(state.day!==todayStr()){ state=load(); }
+      renderAll();
+    }, 60000);
+  }
+
+  var authed=null;
+  try{ authed=localStorage.getItem("gd.auth"); }catch(e){}
+  if(authed==="1"){ $("curtain").style.display="none"; boot(); }
+  else {
+    $("pwGo").onclick=tryPw;
+    $("pw").onkeydown=function(e){ if((e.key||"")==="Enter"||e.keyCode===13) tryPw(); };
+    $("pw").focus();
+  }
+})();
+</script>
+</body>
+</html>
